@@ -250,6 +250,7 @@ VcabDenoise・VcabShift・VcabTone・VcabLevel の 4 つを、1 つのプラグ�
 - アイコン: 単体と同じ作り方（VoiChanAlgoBox のアイコンに帯と「ONE」の文字。`Tools/Icon/make_icon.py`）。帯の色は箱の枠と同じ青（#4a90e0。2026-12-03 に決定）。単体の帯の色を 4 本に分けて並べる案は、デノイズとレベルの緑がほぼ同じで、小さいサイズでは分かれ目も見えないので見送った。
 - 公開: 単体と同じ手順（publish ブランチに 1 コミット、Private で確かめてから Public）。いつ公開するかは、初版ができてから決める。
 - 公開に要るファイル（2026-12-07 に作った。単体と同じ形）: `README.md`、`LICENSE`（単体と同じ AGPLv3）、`LICENSES/GPL-3.0.txt`、`THIRD_PARTY_LICENSES.md`（デノイズのものと同じ中身）、`Distribution/README.txt`（配布する zip に入れる。BOM 付き UTF-8、CRLF）、`docs/screenshot.png`（撮影ツールで EXE 版のレベルの段を、素録音の 9.5 秒で撮った。ボイチェンの段は声の高さの数値が出るので使わない）。
+- **2026-12-07 に xelloss120/VcabOne として 1.0.0 を公開した。** 手元の publish ブランチ（履歴なし、1 コミット「1.0.0」）を GitHub の main に push する設定（単体と同じ）。更新も publish に積んで push する。Private で作り、GitHub から取り直して（サブモジュールも GitHub から）ビルドし、回帰テストが 12 通り一致することを確かめてから Public にした。リリース v1.0.0 に VcabOne-1.0.0-win64.zip を付けた（上げた zip を取り直してハッシュが一致）。
 - 配布する zip: 単体と同じく Python の zipfile で作る。中身は VcabOne-1.0.0/ の下に LICENSE.txt、README.txt、THIRD_PARTY_LICENSES.md、GPL-3.0.txt、VcabOne.exe、VcabOne.vst3。
 
 ## 10. 気になっていること（作りながら確かめる）

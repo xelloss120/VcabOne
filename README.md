@@ -8,7 +8,7 @@
 
 | 段 | 単体 | 中身 |
 |---|---|---|
-| デノイズ | [VcabDenoise](https://github.com/xelloss120/VcabDenoise) | PC のファンのような定常的なノイズと、狭帯域の持続音を下げる（遅延 0） |
+| デノイズ | [VcabDenoise](https://github.com/xelloss120/VcabDenoise) | ファンのような定常的なノイズと、狭帯域の持続音を下げる |
 | ボイチェン | [VcabShift](https://github.com/xelloss120/VcabShift) | 声の高さとフォルマント（声の響き）を変える |
 | トーン | [VcabTone](https://github.com/xelloss120/VcabTone) | EQ とディエッサー |
 | レベル | [VcabLevel](https://github.com/xelloss120/VcabLevel) | ゲート・コンプ・ゲイン・リバーブ・リミッター |
@@ -17,8 +17,11 @@
 |---|---|
 | 形式 | VST3 プラグインと、単体で動く EXE 版 |
 | 対応 | Windows（64bit） |
-| 遅延 | 初期値で 36ms（ボイチェンの 35ms ＋ レベルの 1ms。ボイチェンの探索下限で変わる。段のオン/オフでは変わらない） |
-| 負荷 | CPU 1 コアの約 7.5%（48kHz、初期値。音の処理だけ） |
+| 遅延 | 初期値で 36ms |
+| 負荷 | CPU 1 コアの約 7.5%（48kHz） |
+
+- 遅延は、ボイチェンの 35ms とレベルの 1ms です。ボイチェンの探索下限で変わり、段のオン/オフでは変わりません。
+- 負荷は、初期値での音の処理だけの値です。
 
 ## 1 つにまとめて変わること
 
