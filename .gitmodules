@@ -1,0 +1,21 @@
+[submodule "external/JUCE"]
+	path = external/JUCE
+	url = https://github.com/juce-framework/JUCE.git
+[submodule "external/rnnoise"]
+	path = external/rnnoise
+	url = https://github.com/xiph/rnnoise.git
+[submodule "external/pffft"]
+	path = external/pffft
+	url = https://github.com/marton78/pffft.git
+[submodule "singles/denoise"]
+	path = singles/denoise
+	url = https://github.com/xelloss120/VcabDenoise.git
+[submodule "singles/shift"]
+	path = singles/shift
+	url = https://github.com/xelloss120/VcabShift.git
+[submodule "singles/eq"]
+	path = singles/eq
+	url = https://github.com/xelloss120/VcabTone.git
+[submodule "singles/level"]
+	path = singles/level
+	url = https://github.com/xelloss120/VcabLevel.git
