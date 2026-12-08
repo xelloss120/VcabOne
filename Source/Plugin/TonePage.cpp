@@ -125,7 +125,7 @@ TonePage::TonePage (ToneFace& p)
     meter.setTooltip (utf8 ("いまディエッサーが削っている量（境目より上を下げる量）。"));
     addAndMakeVisible (meter);
 
-    addAndMakeVisible (graphView);
+    addChildComponent (graphView); // 段の画面が見えたときに出す（StagePage::updateRunning）
 
     // EQ とディエッサーの切り替え
     for (auto id : { P::deessOn, P::deessSplit, P::deessSensitivity, P::deessMaxCut, P::deessLow, P::deessHigh })

@@ -16,6 +16,8 @@ public:
     // 画面のタイマーから呼ぶ。溜まった音を分析して描き直す
     void update();
     void paint (juce::Graphics&) override;
+    // 見えたときは、見えていなかった間に溜まった音を捨てる（戻した直後に古い音をまとめて分析しないように）
+    void visibilityChanged() override;
 
 private:
     static constexpr int fftOrder = 12;

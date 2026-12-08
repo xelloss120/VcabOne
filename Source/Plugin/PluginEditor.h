@@ -87,6 +87,7 @@ private:
 
     juce::Rectangle<int> headerArea, tabsArea, latencyArea;
     juce::String latencyText;
+    bool paused = false; // 最小化していて、段の画面とグラフを止めている
 
     void showStage (int index);
     void updateInputCombo();

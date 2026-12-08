@@ -22,6 +22,8 @@ public:
     virtual juce::Component* graph() = 0;
 
     void visibilityChanged() override;
+    // 最小化している間は止める（タイマーを止め、グラフを隠す）。戻したら、見えていれば動かし直す
+    void setPaused (bool shouldPause);
     void paint (juce::Graphics&) override;
 
 protected:
@@ -29,7 +31,7 @@ protected:
     juce::Rectangle<int> layoutHeader (juce::Rectangle<int>& area);
     // 確認の窓を出し、okText の側が押されたら onOk を呼ぶ（その前に画面が閉じられていたら呼ばない）
     void confirmThen (const char* title, const char* message, const char* okText, std::function<void()> onOk);
-    virtual void tick() {} // 画面の更新（30 回/秒。見えている間だけ）
+    virtual void tick() {} // 画面の更新（30 回/秒。見えていて、最小化していない間だけ）
 
     vcab::one::Stage stage;
     juce::TextButton resetButton;
@@ -38,5 +40,7 @@ protected:
     juce::Rectangle<int> headerArea;
 
 private:
-    void timerCallback() override { if (! editor::minimised (*this)) tick(); } // 最小化している間は、更新しない
+    bool paused = false;
+    void updateRunning();
+    void timerCallback() override { tick(); }
 };

@@ -25,15 +25,31 @@ StagePage::~StagePage()
 
 void StagePage::visibilityChanged()
 {
-    if (isVisible())
+    updateRunning();
+}
+
+void StagePage::setPaused (bool shouldPause)
+{
+    if (paused == shouldPause)
+        return;
+    paused = shouldPause;
+    updateRunning();
+}
+
+void StagePage::updateRunning()
+{
+    const bool run = isVisible() && ! paused;
+    // グラフを先に出す（グラフは出るときに、見えていなかった間に溜まった音を捨てる。その後の tick で古い音をまとめて分析しないように）。
+    // グラフは作った時点では隠してあり、タイマーも動いていない（まだ開いていない段のグラフを裏で動かさない）
+    if (auto* g = graph())
+        g->setVisible (run);
+    if (run)
     {
         tick();
         startTimerHz (30);
     }
     else
         stopTimer();
-    if (auto* g = graph())
-        g->setVisible (isVisible());
 }
 
 juce::Rectangle<int> StagePage::layoutHeader (juce::Rectangle<int>& area)

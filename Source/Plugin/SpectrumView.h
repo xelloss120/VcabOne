@@ -17,7 +17,8 @@ class SpectrumView : public juce::Component,
 {
 public:
     // 見えていない間は止める（One の段の画面を切り替えたとき。6.2「見えていない段のグラフは描かない」）
-    void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
+    // 見えている間だけ動かす（作った時点では動かさない）。見えたときは、見えていなかった間に溜まった分を捨ててから動かす
+    void visibilityChanged() override;
     explicit SpectrumView (ShiftFace&);
     ~SpectrumView() override;
 

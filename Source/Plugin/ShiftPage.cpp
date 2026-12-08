@@ -84,7 +84,7 @@ ShiftPage::ShiftPage (ShiftFace& p)
             startMeasure();
     };
     addAndMakeVisible (fitButton);
-    addAndMakeVisible (spectrum);
+    addChildComponent (spectrum); // 段の画面が見えたときに出す（StagePage::updateRunning）
 }
 
 ShiftPage::~ShiftPage()

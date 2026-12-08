@@ -58,6 +58,17 @@ SpectrumView::SpectrumView (ShiftFace& p) : proc (p)
 
     setEqView (proc.eqView);
     updateWarp();
+}
+
+void SpectrumView::visibilityChanged()
+{
+    if (! isVisible())
+    {
+        stopTimer();
+        return;
+    }
+    proc.inputFifo.pull (pullBuf.data(), static_cast<int> (pullBuf.size()));
+    proc.outputFifo.pull (pullBuf.data(), static_cast<int> (pullBuf.size()));
     startTimerHz (30);
 }
 
@@ -114,9 +125,6 @@ void SpectrumView::timerCallback()
     };
     drain (proc.inputFifo, inRing, inRingPos);
     drain (proc.outputFifo, outRing, outRingPos);
-    if (minimised (*this))
-        return; // 最小化している間は、音を受け取るだけで分析も描画もしない
-
     computeSpectrum (inRing, inRingPos, inPow, inDb);
     computeSpectrum (outRing, outRingPos, outPow, outDb);
     updateWarp();

@@ -22,21 +22,24 @@ MonitorView::MonitorView (DenoiseFace& p)
     fftBuffer.resize (2 * fftSize);
 }
 
+void MonitorView::visibilityChanged()
+{
+    if (! isVisible())
+        return;
+    processor.inputAnalysis.pull (pulled);
+    processor.outputAnalysis.pull (pulled);
+}
+
 void MonitorView::update()
 {
-    // 非表示のときは、分析も描画もしない（溜まった音は捨てる）
-    const bool shown = isShowing();
+    // 呼ばれるのは、段の画面が見えていて最小化していない間だけ（StagePage のタイマー）。見えていない間に溜まった音は、見えたときに捨てる
     voiceHistory[static_cast<size_t> (voicePos)] = processor.meters().voice.load();
     voicePos = (voicePos + 1) % voiceSteps;
     processor.inputAnalysis.pull (pulled);
-    if (shown)
-        analyse (input, pulled);
+    analyse (input, pulled);
     processor.outputAnalysis.pull (pulled);
-    if (shown)
-    {
-        analyse (output, pulled);
-        repaint();
-    }
+    analyse (output, pulled);
+    repaint();
 }
 
 void MonitorView::analyse (Channel& ch, const std::vector<float>& incoming)

@@ -34,6 +34,17 @@ DisplayView::DisplayView (LevelFace& p) : proc (p)
     setOpaque (true); // 全部を塗るので、描き直すたびに裏のページまで描かないように
     history.assign (kHistoryFrames, vcab::level::MeterFrame {});
     settings = proc.currentSettings();
+}
+
+void DisplayView::visibilityChanged()
+{
+    if (! isVisible())
+    {
+        stopTimer();
+        return;
+    }
+    vcab::level::MeterFrame f;
+    while (proc.meters().pop (f)) {}
     startTimerHz (kTimerHz);
 }
 
@@ -75,8 +86,7 @@ void DisplayView::timerCallback()
     shownOut = std::max (outPeak, shownOut - kFallDbPerFrame);
     shownComp = std::max (compPeak, std::max (0.0f, shownComp - kFallDbPerFrame));
     shownLimiter = std::max (limiterPeak, std::max (0.0f, shownLimiter - kFallDbPerFrame));
-    if (! minimised (*this)) // 最小化している間は、値を受け取るだけで描かない
-        repaint();
+    repaint();
 }
 
 juce::String DisplayView::getTooltip()

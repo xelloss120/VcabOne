@@ -87,7 +87,7 @@ LevelPage::LevelPage (LevelFace& p)
     add (P::limiterRelease, true);
 
 
-    addAndMakeVisible (display);
+    addChildComponent (display); // 段の画面が見えたときに出す（StagePage::updateRunning）
 }
 
 LevelPage::Control* LevelPage::control (vcab::level::P id)

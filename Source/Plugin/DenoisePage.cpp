@@ -66,7 +66,7 @@ void DetailsPanel::paint (juce::Graphics& g)
 DenoisePage::DenoisePage (DenoiseFace& f)
     : StagePage (vcab::one::Stage::denoise, f.state(), [&f] { f.resetParameters(); }), face (f), monitor (f)
 {
-    addAndMakeVisible (monitor);
+    addChildComponent (monitor); // 段の画面が見えたときに出す（StagePage::updateRunning）
     addChildComponent (details);
 
     for (const auto& s : vcab::denoise::paramSpecs())

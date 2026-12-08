@@ -8,13 +8,10 @@ namespace editor
 
 inline juce::String utf8 (const char* s) { return juce::String (juce::CharPointer_UTF8 (s)); }
 
-// 画面のウィンドウが最小化されているか。最小化している間は、分析も描画もせず、負荷を減らす
-// （isShowing で見ないのは、撮影ツールがウィンドウを出さずに描くため）
-inline bool minimised (const juce::Component& c)
-{
-    const auto* peer = c.getPeer();
-    return peer != nullptr && peer->isMinimised();
-}
+// 画面のウィンドウが最小化されているか。最小化している間は、段の画面とグラフのタイマーを止め、負荷を減らす。
+// VST3 の画面はホストのウィンドウの中の子ウィンドウなので、一番外のウィンドウ（ホスト）が最小化されているかも見る。
+// （isShowing で見ないのは、撮影ツールがウィンドウを出さずに描くため。isShowing は子ウィンドウの最小化に気づかないため）
+bool minimised (const juce::Component& c);
 
 // 地の色
 inline const juce::Colour kBackground { 0xff17202e };

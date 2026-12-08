@@ -47,6 +47,19 @@ GraphView::GraphView (ToneFace& p) : proc (p)
     setTooltip (utf8 ("青は入力、橙は出力のスペクトル。黄の線は EQ の特性（右の目盛り）。\n"
                       "点をドラッグすると、EQ の周波数と増減を動かせます（ホイールで、ベルは幅、シェルフは増減。ダブルクリックで 0 に戻す）。\n"
                       "緑の帯と紫の帯は、ディエッサーが見ている下の帯域（判定の下端〜境目）と上の帯域（境目〜判定の上端）、赤の塗りはいま削っている量です。"));
+}
+
+void GraphView::visibilityChanged()
+{
+    if (! isVisible())
+    {
+        stopTimer();
+        return;
+    }
+    proc.inputFifo.pull (pullBuf.data(), static_cast<int> (pullBuf.size()));
+    proc.outputFifo.pull (pullBuf.data(), static_cast<int> (pullBuf.size()));
+    proc.meters().cutPeakDb.store (0.0f);
+    proc.meters().sibilantSeen.store (false);
     startTimerHz (kTimerHz);
 }
 
@@ -76,8 +89,6 @@ void GraphView::timerCallback()
     };
     drain (proc.inputFifo, inRing, inRingPos);
     drain (proc.outputFifo, outRing, outRingPos);
-    if (minimised (*this))
-        return; // 最小化している間は、音を受け取るだけで分析も描画もしない
     computeSpectrum (inRing, inRingPos, inPow, inDb);
     computeSpectrum (outRing, outRingPos, outPow, outDb);
 

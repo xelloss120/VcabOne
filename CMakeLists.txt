@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(VcabOne VERSION 1.0.0 LANGUAGES C CXX)
+project(VcabOne VERSION 1.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -211,6 +211,7 @@ target_sources(VcabOne PRIVATE
     Source/Plugin/GraphView.cpp
     Source/Plugin/DisplayView.cpp
     Source/Plugin/LookAndFeel.cpp
+    Source/Plugin/EditorStyle.cpp
     Source/Plugin/Recorder.cpp
 )
 # EXE 版の外枠（JUCE の外枠を写して日本語にしたもの。単体と同じ）
@@ -253,6 +254,7 @@ target_sources(vcabone_shot PRIVATE
     Source/Plugin/GraphView.cpp
     Source/Plugin/DisplayView.cpp
     Source/Plugin/LookAndFeel.cpp
+    Source/Plugin/EditorStyle.cpp
     Source/Plugin/Recorder.cpp
 )
 target_include_directories(vcabone_shot PRIVATE Source/Plugin)

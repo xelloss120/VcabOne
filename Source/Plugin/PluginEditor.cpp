@@ -17,6 +17,7 @@ constexpr int kItemGap = 6;           // 上の段のボタンの間
 constexpr int kGroupGap = 12;         // 上の段のまとまりの間
 constexpr int kLabelGap = 16;         // 名前（モニタ、入力）とプルダウンの間
 constexpr int kTimerHz = 30;
+constexpr int kPausedTimerHz = 10; // 最小化している間（戻したかを見るだけ）
 constexpr float kOffAlpha = 0.4f; // オフの段のタブ
 
 const char* const kStageTips[] = {
@@ -449,8 +450,17 @@ void VcabOneEditor::updateTabs()
 
 void VcabOneEditor::timerCallback()
 {
-    if (minimised (*this))
-        return; // 最小化している間は、更新しない
+    // 最小化している間は、段の画面とグラフのタイマーを止め、ここも戻したかを見るだけにする（負荷を減らす）
+    const bool nowMinimised = minimised (*this);
+    if (nowMinimised != paused)
+    {
+        paused = nowMinimised;
+        for (auto* page : pages)
+            page->setPaused (paused);
+        startTimerHz (paused ? kPausedTimerHz : kTimerHz);
+    }
+    if (paused)
+        return;
     updateInputCombo();
     updateTabs();
     updateMonitorCombo();

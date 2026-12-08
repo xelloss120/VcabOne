@@ -1,4 +1,4 @@
-﻿VcabOne 1.0.0
+﻿VcabOne 1.0.1
 =============
 
 声の処理を 1 つにまとめたプラグインです。
@@ -37,5 +37,5 @@
   AGPLv3（LICENSE.txt）。使っているライブラリのライセンスは
   THIRD_PARTY_LICENSES.md にあります（GPLv3 の本文は GPL-3.0.txt）。
   この版のソースコード:
-    https://github.com/xelloss120/VcabOne/releases/tag/v1.0.0
+    https://github.com/xelloss120/VcabOne/releases/tag/v1.0.1
   VST is a trademark of Steinberg Media Technologies GmbH.
