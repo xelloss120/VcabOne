@@ -3,6 +3,7 @@
 // 出力: 出力の頭_0.png（デノイズ）〜 出力の頭_3.png（レベル）。--stage を付けると、その段だけ
 // --at: 何秒流したところで撮るか（初期値 2 秒。入力が短ければ繰り返す）
 // --deess: トーンの画面で、EQ の代わりにディエッサーを出して撮る
+// --eq / --curve: ボイチェンの画面で、グラフを「EQ」/「可変」にして撮る
 // --exe: EXE 版の上の段（オーディオ設定、モニター。モニターのデバイスは仮の一覧）で撮る
 // --record 頭: 撮った後、録音（8 章 d）を 頭_in.wav / 頭_out.wav に保存する（確かめ用に、出力の全部を 頭_ref.wav にも書く）
 #include "PluginProcessor.h"
@@ -74,6 +75,16 @@ static int run (int argc, char** argv)
         if (a == "--deess") // トーンの画面でディエッサーを出す
         {
             processor->tone.showDeess = true;
+            continue;
+        }
+        if (a == "--eq") // ボイチェンの画面でグラフを「EQ」にする
+        {
+            processor->shift.eqView = true;
+            continue;
+        }
+        if (a == "--curve") // ボイチェンの画面でグラフを「可変」にする
+        {
+            processor->shift.curveView = true;
             continue;
         }
         if (a == "--exe")

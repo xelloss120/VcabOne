@@ -39,6 +39,8 @@ private:
 
     // 「声に合わせる」: 探索下限を一時的に一番下にして声の高さを集め、低い側に余裕を足して探索下限にする（上限は変えない）
     juce::TextButton fitButton;
+    // グラフの表示の切り替え（可変 / 追従 / EQ）。操作の帯の右の列に縦に並べる
+    std::array<juce::TextButton, 3> viewButtons;
     bool measuring = false;
     double measureStart = 0.0;     // 測り始めた時刻（ms）
     double messageUntil = 0.0;     // ボタンに結果の文字を出しておく時刻（ms）

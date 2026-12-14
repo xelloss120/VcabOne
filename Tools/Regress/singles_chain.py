@@ -39,6 +39,7 @@ CASES = {
                   'tn_mid_gain': 4, 'tn_low_cut_freq': 120, 'tn_deess_max_cut': 9,
                   'lv_comp_ratio': 4, 'lv_gain': 3, 'lv_reverb_on': 1, 'lv_gate_threshold': -50}, [], {}),
     'set_at': ({}, [(5.0, 'sh_pitch', 5), (5.0, 'tn_high_gain', 3), (10.0, 'dn_release', 300), (10.0, 'lv_limiter_ceiling', -6)], {}),
+    'sh_curve': ({'sh_vp_count': 3, 'sh_vp_hz3': 200, 'sh_vp_st2': 4, 'sh_vp_st3': 6, 'sh_vf_st1': -3, 'sh_vf_st2': 3}, [], {}),  # ボイチェンの高さに応じた可変（単体 1.3.0）
     'learn': ({'dn_noise_mode': 1}, [], {'learn': '0:3'}),
     'dn_listen': ({'dn_noise_only': 1}, [], {}),
     'tn_listen': ({}, [], {'tone_listen': True}),
