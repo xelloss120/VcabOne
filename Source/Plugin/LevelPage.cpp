@@ -8,6 +8,7 @@ constexpr int kRow = 30;              // 操作の帯の 1 行
 constexpr int kLabelInset = 5;        // Label の文字の左の余白（JUCE の標準）
 constexpr int kLabelGap = 8;          // 名前と部品の隙間
 constexpr int kStageWidth = 118;      // 段の名前（オン/オフ）の列
+constexpr int kLookaheadWidth = 84;   // リミッターの「先読み」
 constexpr int kPanelGap = 6;
 constexpr int kColumnGap = 14;
 
@@ -17,6 +18,17 @@ using vcab::level::P;
 const P kGateGrid[3][2] = { { P::gateThreshold, P::gateHysteresis }, { P::gateAttack, P::gateHold }, { P::gateRelease, P::count } };
 const P kCompGrid[3][2] = { { P::compThreshold, P::compRatio }, { P::compAttack, P::compKnee }, { P::compRelease, P::count } };
 const P kReverbGrid[3][2] = { { P::reverbLevel, P::count }, { P::reverbTime, P::reverbPredelay }, { P::reverbHighCut, P::reverbLowCut } };
+
+// ツールチップの説明。単体の表のものを使うが、単体と話が変わるものだけ One で書き直す
+const char* helpFor (const vcab::level::ParamInfo& info)
+{
+    if (info.id == P::limiterLookahead)
+        return "オンなら音を 1ms 遅らせ、山の手前からなめらかに下げます。\n"
+               "オフなら全体の遅延が 1ms 減ります。代わりに、山が来た瞬間に一気に下げるので、強くかかると歪みやすく、"
+               "点と点の間の山（ISP）は上限を少し越えることがあります。\n"
+               "切り替えると遅延が変わるので、ホストによっては音が一瞬途切れます。ゲートの先読み（ボイチェンが「遅延 標準」の間は、いつも効いています）とは別のものです。";
+    return info.help;
+}
 } // namespace
 
 LevelPage::Control& LevelPage::add (vcab::level::P id, bool withLabel)
@@ -26,7 +38,7 @@ LevelPage::Control& LevelPage::add (vcab::level::P id, bool withLabel)
     const auto key = proc.key (info.key);
     auto c = std::make_unique<Control>();
     c->id = id;
-    const auto help = utf8 (info.help);
+    const auto help = utf8 (helpFor (info));
     if (withLabel)
     {
         c->label.setText (utf8 (info.name), juce::dontSendNotification);
@@ -85,7 +97,7 @@ LevelPage::LevelPage (LevelFace& p)
     add (P::limiterOn, false);
     add (P::limiterCeiling, true);
     add (P::limiterRelease, true);
-
+    add (P::limiterLookahead, false);
 
     addChildComponent (display); // 段の画面が見えたときに出す（StagePage::updateRunning）
 }
@@ -174,7 +186,7 @@ void LevelPage::resized()
 
     // ゲイン ｜ リミッター
     {
-        gainArea = lastRow.removeFromLeft (lastRow.getWidth() * 2 / 5);
+        gainArea = lastRow.removeFromLeft (lastRow.getWidth() * 3 / 10);
         lastRow.removeFromLeft (kPanelGap);
         limiterArea = lastRow;
 
@@ -184,6 +196,8 @@ void LevelPage::resized()
 
         auto t = limiterArea.reduced (8, 6);
         control (P::limiterOn)->toggle->setBounds (t.removeFromLeft (kStageWidth).reduced (0, 3));
+        control (P::limiterLookahead)->toggle->setBounds (t.removeFromRight (kLookaheadWidth).reduced (0, 3));
+        t.removeFromRight (kColumnGap);
         const int lw1 = labelWidth ({ P::limiterCeiling }), lw2 = labelWidth ({ P::limiterRelease });
         const int bar = (t.getWidth() - lw1 - lw2 - kColumnGap) / 2;
         place (P::limiterCeiling, t.removeFromLeft (lw1 + bar), lw1);
@@ -197,10 +211,15 @@ void LevelPage::tick()
     const auto s = proc.currentSettings();
     auto dim = [this] (P id, bool on)
     {
-        if (auto* c = control (id))
-            for (juce::Component* comp : { static_cast<juce::Component*> (c->slider.get()), static_cast<juce::Component*> (&c->label) })
-                if (comp != nullptr)
-                    comp->setAlpha (on ? 1.0f : 0.45f);
+        auto* c = control (id);
+        if (c == nullptr)
+            return;
+        const float alpha = on ? 1.0f : 0.45f;
+        c->label.setAlpha (alpha);
+        if (c->slider != nullptr)
+            c->slider->setAlpha (alpha);
+        if (c->toggle != nullptr)
+            c->toggle->setAlpha (alpha);
     };
     // オフにした段の部品は薄くする（操作はできる）
     for (const auto& column : kGateGrid)
@@ -213,6 +232,6 @@ void LevelPage::tick()
         for (auto id : column)
             dim (id, s.reverb.on);
     dim (P::gain, s.gain.on);
-    dim (P::limiterCeiling, s.limiter.on);
-    dim (P::limiterRelease, s.limiter.on);
+    for (auto id : { P::limiterCeiling, P::limiterRelease, P::limiterLookahead })
+        dim (id, s.limiter.on);
 }

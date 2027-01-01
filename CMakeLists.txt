@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(VcabOne VERSION 1.1.1 LANGUAGES C CXX)
+project(VcabOne VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -106,6 +106,7 @@ target_link_libraries(VcabDenoiseCore PRIVATE RNNoise PUBLIC PFFFT)
 add_library(VcabShiftCore STATIC
     singles/shift/Source/Core/Params.cpp
     singles/shift/Source/Core/Engine.cpp
+    singles/shift/Source/Core/EngineLowLatency.cpp
     singles/shift/Source/Core/Dsp/FollowEq.cpp
     singles/shift/Source/Core/Dsp/FormantTracker.cpp
     singles/shift/Source/Core/Dsp/Grain.cpp

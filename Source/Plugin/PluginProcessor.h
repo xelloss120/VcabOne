@@ -243,13 +243,12 @@ private:
 
     vcab::one::Chain processing;
     vcab::one::InputSelector selector;
-    std::vector<float> mono, before, afterDenoise, afterShift, afterTone, mixCurve;
+    std::vector<float> mono, before, afterDenoise, afterShift, afterTone, mixCurve, bypassDry;
     int maxBlock = 0;
     std::atomic<double> currentRate { 48000.0 };
 
-    // 全体のバイパス用に、入力チャンネルで選んだ音（処理の前）を溜める輪（バイパスしていない間も溜めて、切り替えた直後から遅らせた音を出せるようにする）
-    std::vector<float> dryRing;
-    int64_t dryPos = 0, dryMask = 0;
+    // 全体のバイパス用に、入力チャンネルで選んだ音（処理の前）を遅らせる
+    vcab::one::DelayLine dryLine;
     float bypassMix = 0.0f, mixStep = 0.002f;
     bool firstBlock = true;
 

@@ -25,13 +25,9 @@ void Chain::prepare (double sampleRate, int maxBlockSize, const Values& v)
     gateDetect.assign (static_cast<size_t> (maxBlock), 0.0f);
     gateExtraHold = 0;
     lvEngine.setGateExtraHold (0);
-    // 遅延は一番長くて約 61ms（探索下限 40Hz ＋ リミッター）。余裕を見て 0.25 秒と塊の分
-    const int ring = nextPow2 (static_cast<int> (fs * 0.25) + maxBlock);
-    denoiseRing.assign (static_cast<size_t> (ring), 0.0f);
-    toneRing.assign (static_cast<size_t> (ring), 0.0f);
-    ringMask = ring - 1;
-    ringPos = 0;
-    mixStep = static_cast<float> (1.0 / (0.010 * fs));
+    denoiseLine.prepare (fs, maxBlock, latency());
+    toneLine.prepare (fs, maxBlock, lvEngine.latency());
+    mixStep = fadeStep (fs);
     firstBlock = true;
 }
 
@@ -66,18 +62,37 @@ void Chain::process (float* data, int n, const Values& v, const Taps* taps)
 
     // デノイズ
     dnEngine.process (data, n, v.dn);
-    for (int i = 0; i < n; ++i)
-        denoiseRing[static_cast<size_t> ((ringPos + i) & ringMask)] = data[i];
+    denoiseLine.write (data, n);
     if (taps != nullptr && taps->afterDenoise != nullptr)
         std::copy (data, data + n, taps->afterDenoise);
 
-    // ボイチェン（オフでも処理は続け、遅らせた入力とつなぐ）
+    // ボイチェン
+    mixShift (data, n, shiftOn);
+    if (taps != nullptr && taps->afterShift != nullptr)
+        std::copy (data, data + n, taps->afterShift);
+
+    // トーン
+    tnEngine.process (data, n);
+    toneLine.write (data, n);
+    if (taps != nullptr && taps->afterTone != nullptr)
+        std::copy (data, data + n, taps->afterTone);
+
+    // レベル
+    const float* detect = prepareGateDetect (n, v.gateLookahead, lv.gate.attackMs);
+    lvEngine.process (data, n, detect);
+
+    mixListen (data, n, listenDenoise, listenTone);
+}
+
+// オフでも処理は続け、遅らせた入力とつなぐ
+void Chain::mixShift (float* data, int n, bool on)
+{
     const float* in[1] = { data };
     shEngine.process (in, 1, shiftOut.data(), n, shiftDry.data());
-    const float shiftTarget = shiftOn ? 1.0f : 0.0f;
+    const float target = on ? 1.0f : 0.0f;
     for (int i = 0; i < n; ++i)
     {
-        shiftMix += std::clamp (shiftTarget - shiftMix, -mixStep, mixStep);
+        shiftMix += std::clamp (target - shiftMix, -mixStep, mixStep);
         const size_t k = static_cast<size_t> (i);
         if (shiftMix >= 1.0f)
             data[i] = shiftOut[k];
@@ -86,51 +101,47 @@ void Chain::process (float* data, int n, const Values& v, const Taps* taps)
         else
             data[i] = shiftDry[k] + (shiftOut[k] - shiftDry[k]) * shiftMix;
     }
+}
 
-    if (taps != nullptr && taps->afterShift != nullptr)
-        std::copy (data, data + n, taps->afterShift);
-
-    // トーン
-    tnEngine.process (data, n);
+// デノイズの後の音を「ボイチェンの遅延 − アタック」だけ遅らせて渡し、アタックの分だけ早く開け始める（8.1.1）。
+// 先読みはボイチェンの遅延までなので、遅延モードが 0ms なら先読みなし（判定の音は同じ）
+const float* Chain::prepareGateDetect (int n, bool lookahead, float attackMs)
+{
+    const int shiftDelay = shEngine.latencySamples();
+    const int ahead = lookahead ? std::clamp (static_cast<int> (std::lround (attackMs * 0.001 * fs)), 0, shiftDelay) : 0;
+    if (ahead != gateExtraHold)
+    {
+        gateExtraHold = ahead;
+        lvEngine.setGateExtraHold (ahead);
+    }
+    if (! lookahead)
+        return nullptr;
     for (int i = 0; i < n; ++i)
-        toneRing[static_cast<size_t> ((ringPos + i) & ringMask)] = data[i];
-    if (taps != nullptr && taps->afterTone != nullptr)
-        std::copy (data, data + n, taps->afterTone);
+        gateDetect[static_cast<size_t> (i)] = denoiseLine.at (i, shiftDelay - ahead);
+    return gateDetect.data();
+}
 
-    // レベル（ゲートの先読みのときは、デノイズの後の音を「ボイチェンの遅延 − アタック」遅らせて判定に渡す）
-    int extraHold = 0;
-    if (v.gateLookahead)
-    {
-        const int shiftDelay = shEngine.latencySamples();
-        const auto attackMs = lv.gate.attackMs;
-        extraHold = std::clamp (static_cast<int> (std::lround (attackMs * 0.001 * fs)), 0, shiftDelay);
-        const int delay = shiftDelay - extraHold;
-        for (int i = 0; i < n; ++i)
-            gateDetect[static_cast<size_t> (i)] = denoiseRing[static_cast<size_t> ((ringPos + i - delay) & ringMask)];
-    }
-    if (extraHold != gateExtraHold)
-    {
-        gateExtraHold = extraHold;
-        lvEngine.setGateExtraHold (extraHold);
-    }
-    lvEngine.process (data, n, v.gateLookahead ? gateDetect.data() : nullptr);
-
-    // 試聴: その段の音を、全体の遅延にそろえて出す
-    const int toneDelay = lvEngine.latency();
-    const int denoiseDelay = shEngine.latencySamples() + toneDelay;
+// 試聴: その段の音を、全体の遅延にそろえて出す
+void Chain::mixListen (float* data, int n, bool listenDenoise, bool listenTone)
+{
     const float denoiseTarget = listenDenoise ? 1.0f : 0.0f;
     const float toneTarget = listenTone ? 1.0f : 0.0f;
-    if (denoiseListenMix != 0.0f || toneListenMix != 0.0f || denoiseTarget != 0.0f || toneTarget != 0.0f)
-        for (int i = 0; i < n; ++i)
-        {
-            denoiseListenMix += std::clamp (denoiseTarget - denoiseListenMix, -mixStep, mixStep);
-            toneListenMix += std::clamp (toneTarget - toneListenMix, -mixStep, mixStep);
-            const int64_t t = ringPos + i;
-            const float d = denoiseRing[static_cast<size_t> ((t - denoiseDelay) & ringMask)];
-            const float e = toneRing[static_cast<size_t> ((t - toneDelay) & ringMask)];
-            data[i] = data[i] * (1.0f - denoiseListenMix - toneListenMix) + d * denoiseListenMix + e * toneListenMix;
-        }
-    ringPos += n;
+    if (denoiseListenMix == 0.0f && toneListenMix == 0.0f && ! listenDenoise && ! listenTone)
+    {
+        denoiseLine.jumpTo (latency());
+        toneLine.jumpTo (lvEngine.latency());
+        return;
+    }
+    denoiseLine.moveTo (latency());
+    toneLine.moveTo (lvEngine.latency());
+    for (int i = 0; i < n; ++i)
+    {
+        denoiseListenMix += std::clamp (denoiseTarget - denoiseListenMix, -mixStep, mixStep);
+        toneListenMix += std::clamp (toneTarget - toneListenMix, -mixStep, mixStep);
+        const float d = denoiseLine.read (i);
+        const float t = toneLine.read (i);
+        data[i] = data[i] * (1.0f - denoiseListenMix - toneListenMix) + d * denoiseListenMix + t * toneListenMix;
+    }
 }
 
 } // namespace vcab::one

@@ -26,14 +26,14 @@ private:
     {
         vcab::shift::P id;
         juce::Label label;
-        std::unique_ptr<juce::Slider> slider;
-        std::unique_ptr<juce::ComboBox> combo;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttachment;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> comboAttachment;
+        juce::Slider slider { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
 
     ShiftFace& proc;
-    std::vector<std::unique_ptr<Row>> rows;
+    std::vector<std::unique_ptr<Row>> rows; // 操作の帯のつまみ
+    juce::ComboBox latencyCombo;            // 遅延モード（一番上の行。段のオン/オフの右）
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> latencyAttachment;
     SpectrumView spectrum;
     juce::Rectangle<int> stripArea; // 操作の帯（paint で下地を描く）
 

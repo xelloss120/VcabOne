@@ -40,9 +40,18 @@ CASES = {
                   'lv_comp_ratio': 4, 'lv_gain': 3, 'lv_reverb_on': 1, 'lv_gate_threshold': -50}, [], {}),
     'set_at': ({}, [(5.0, 'sh_pitch', 5), (5.0, 'tn_high_gain', 3), (10.0, 'dn_release', 300), (10.0, 'lv_limiter_ceiling', -6)], {}),
     'sh_curve': ({'sh_vp_count': 3, 'sh_vp_hz3': 200, 'sh_vp_st2': 4, 'sh_vp_st3': 6, 'sh_vf_st1': -3, 'sh_vf_st2': 3}, [], {}),  # ボイチェンの高さに応じた可変（単体 1.3.0）
+    'ahead_off': ({'lv_limiter_lookahead': 0, 'lv_gain': 12}, [], {}),  # リミッターの先読みなし（単体のレベル 1.2.0）
+    'ahead_switch': ({'lv_gain': 12}, [(5.0, 'lv_limiter_lookahead', 0), (10.0, 'lv_limiter_lookahead', 1)], {}),
+    'sh_zero': ({'sh_latency_mode': 1}, [], {}),  # ボイチェンの遅延 0（単体 1.4.0）
+    'sh_zero_set': ({'sh_latency_mode': 1, 'sh_f2_delta': 3, 'sh_uf3_delta': -3, 'sh_eq_f0': 3, 'lv_limiter_lookahead': 0}, [], {}),
+    'sh_zero_off': ({'sh_latency_mode': 1, 'sh_on': 0}, [], {}),
+    'sh_zero_switch': ({}, [(5.0, 'sh_latency_mode', 1), (10.0, 'sh_latency_mode', 0)], {}),
+    'dn_listen_zero': ({'dn_noise_only': 1, 'sh_latency_mode': 1}, [], {}),
     'learn': ({'dn_noise_mode': 1}, [], {'learn': '0:3'}),
     'dn_listen': ({'dn_noise_only': 1}, [], {}),
     'tn_listen': ({}, [], {'tone_listen': True}),
+    'dn_listen_ahead': ({'dn_noise_only': 1, 'lv_limiter_lookahead': 0}, [], {}),
+    'tn_listen_ahead': ({'lv_limiter_lookahead': 0}, [], {'tone_listen': True}),
 }
 
 PREFIX = {'dn_': 'dn', 'sh_': 'sh', 'tn_': 'tn', 'lv_': 'lv'}
@@ -120,19 +129,12 @@ def run_case(name, a, pad_path, length, fs):
         cmd += ['--learn', extra['learn']]
     run(cmd)
 
-    # レベルの遅延（リミッターの先読み）を知るために、先にレベルを空で通すことはせず、出力の行から読む
     # ボイチェン
     sh_out = os.path.join(work, 'sh.wav')
     run([a.sh, dn_out, sh_out, '--block', str(BLOCK), '--float'] + kv(st['sh']) + at_args(changes, 'sh'))
-    sh = sf.read(sh_out, dtype='float32')[0]
     dn = sf.read(dn_out, dtype='float32')[0]
-    lv_latency = None
 
-    # トーン
-    tn_in = sh_out
-    if not sh_on:
-        # ボイチェンの遅延は、One の全体の遅延からレベルの分を引いたもの（レベルの遅延は後で確かめる）
-        pass
+    # トーン → レベル。レベルの遅延（リミッターの先読み）を返す
     tn_out = os.path.join(work, 'tn.wav')
     lv_out = os.path.join(work, 'lv.wav')
 
@@ -142,9 +144,10 @@ def run_case(name, a, pad_path, length, fs):
         out = run([a.lv, tn_out, lv_out, '--block', str(BLOCK)] + kv(st['lv']) + at_args(changes, 'lv'))
         return int(re.search(r'latency (\d+) samples', out).group(1))
 
-    lv_latency = tone_level(tn_in)
+    lv_latency = tone_level(sh_out)
     sh_latency = total_latency - lv_latency
     if not sh_on:
+        # ボイチェンのオフは、遅延の分だけ遅らせた入力。遅延は全体からレベルの分を引いて求めるので、レベルを通した後にやり直す
         dry = os.path.join(work, 'sh_dry.wav')
         sf.write(dry, delay(dn, sh_latency, len(dn) + sh_latency), fs, subtype='FLOAT')
         tone_level(dry)

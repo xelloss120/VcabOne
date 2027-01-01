@@ -21,9 +21,19 @@ constexpr float kFitMargin = 5.0f;         // この半音だけ下を探索下�
 using vcab::shift::P;
 
 constexpr int kButtonWidth = 120; // グラフの切り替えのボタンの幅
+constexpr int kLatencyComboWidth = 118; // 遅延モードの選択欄（項目の文字に「遅延」が入っているので、名前の欄は出さない）
 
-// 画面に出すパラメータ（F1〜F4 の差と位置は、グラフの点で操作する。動かし方・有声F4以降・無声F4以降は、グラフの中に出す）
+// 操作の帯に出すつまみ（F1〜F4 の差と位置は、グラフの点で操作する。動かし方・有声F4以降・無声F4以降は、グラフの中に出す）
 const P kRows[] = { P::pitch, P::formant, P::unvoicedFormant, P::pitchMin, P::pitchMax };
+
+// 遅延モードの説明。単体の表のものは、One ではリミッターの 1ms とゲートの先読みが関わって話が変わるので、One で書き直す
+const char* const kLatencyHelp =
+    "標準: 先の音を少し待ってから変換します（探索下限 80Hz で 35ms 遅れます）。声の出だしまできれいに変わります。\n"
+    "0ms: 先読みをせずに変換します（ホストに報告する遅延のうち、ボイチェンの分が 0ms になります）。自分の声の返りが楽になりますが、"
+    "声の出だしの約 20ms は元の声の高さが残り、ゲートの先読みも効かなくなります。\n"
+    "0ms でも、リミッターの先読みの 1ms（レベルの段でオフにできます）と、フォルマントを動かす処理の約 2〜4ms（初期値）は遅れます。"
+    "オーディオ機器の遅延は別にかかります。\n"
+    "切り替えると、音が一瞬途切れます。";
 } // namespace
 
 ShiftPage::ShiftPage (ShiftFace& p)
@@ -38,25 +48,22 @@ ShiftPage::ShiftPage (ShiftFace& p)
         r->id = id;
         r->label.setText (utf8 (info.name), juce::dontSendNotification);
         r->label.setColour (juce::Label::textColourId, kText);
-        r->label.setTooltip (utf8 (info.help));
+        const auto help = utf8 (info.help);
+        r->label.setTooltip (help);
         addAndMakeVisible (r->label);
-        if (info.type == vcab::shift::ParamType::choice)
-        {
-            r->combo = std::make_unique<juce::ComboBox>();
-            for (size_t i = 0; i < info.choices.size(); ++i)
-                r->combo->addItem (utf8 (info.choices[i]), static_cast<int> (i) + 1);
-            r->combo->setTooltip (utf8 (info.help));
-            addAndMakeVisible (*r->combo);
-            r->comboAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, proc.key (info.key), *r->combo);
-        }
-        else
-        {
-            r->slider = std::make_unique<juce::Slider> (juce::Slider::LinearBar, juce::Slider::TextBoxLeft);
-            r->slider->setTooltip (utf8 (info.help));
-            addAndMakeVisible (*r->slider);
-            r->sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, proc.key (info.key), *r->slider);
-        }
+        r->slider.setTooltip (help);
+        addAndMakeVisible (r->slider);
+        r->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, proc.key (info.key), r->slider);
         rows.push_back (std::move (r));
+    }
+
+    {
+        const auto& info = vcab::shift::paramInfo (P::latencyMode);
+        for (size_t i = 0; i < info.choices.size(); ++i)
+            latencyCombo.addItem (utf8 (info.choices[i]), static_cast<int> (i) + 1);
+        latencyCombo.setTooltip (utf8 (kLatencyHelp));
+        addAndMakeVisible (latencyCombo);
+        latencyAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, proc.key (info.key), latencyCombo);
     }
 
     // 段の設定値初期化の前に、「声に合わせる」を取りやめる（測っている間の探索下限を、初期値で上書きした後に戻さないように）
@@ -108,7 +115,7 @@ ShiftPage::ShiftPage (ShiftFace& p)
             b.onClick = [this, &b, v = views[k]] { if (b.getToggleState()) spectrum.setView (v); };
             addAndMakeVisible (b);
         }
-    } // 段の画面が見えたときに出す（StagePage::updateRunning）
+    }
 }
 
 ShiftPage::~ShiftPage()
@@ -206,7 +213,9 @@ void ShiftPage::paint (juce::Graphics& g)
 void ShiftPage::resized()
 {
     auto r = getLocalBounds().reduced (kMargin, 0);
-    layoutHeader (r);
+    // 一番上の行: 段の名前とオン/オフの右に、遅延モード
+    auto header = layoutHeader (r);
+    latencyCombo.setBounds (header.removeFromLeft (kLatencyComboWidth));
 
     const juce::Font font { juce::FontOptions (kFont) };
     auto textWidth = [&font] (const juce::String& t) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, t)); };
@@ -239,11 +248,7 @@ void ShiftPage::resized()
             auto* rw = row (id);
             line = line.reduced (0, 3);
             rw->label.setBounds (line.removeFromLeft (labelW));
-            line = line.removeFromLeft (controlW);
-            if (rw->slider != nullptr)
-                rw->slider->setBounds (line);
-            else
-                rw->combo->setBounds (line);
+            rw->slider.setBounds (line.removeFromLeft (controlW));
         };
         fitButton.setBounds (col1.removeFromTop (kStripRow).reduced (0, 3));
         place (P::pitchMin, col1.removeFromTop (kStripRow), label1, bar);

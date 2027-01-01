@@ -107,8 +107,8 @@ void addShift (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
 }
 
 // トーンとレベルは同じ作り（レベルだけ、比（:1）の書き方と、オートメーションの対象の指定が実数にも付く）
-template <typename Table, typename IsUi>
-void addToneOrLevel (juce::AudioProcessorValueTreeState::ParameterLayout& layout, Stage stage, const Table& table, IsUi isUiSetting, bool levelStyle)
+template <typename Table, typename IsAutomatable>
+void addToneOrLevel (juce::AudioProcessorValueTreeState::ParameterLayout& layout, Stage stage, const Table& table, IsAutomatable isAutomatable, bool levelStyle)
 {
     using Info = typename Table::value_type;
     for (const Info& p : table)
@@ -117,7 +117,7 @@ void addToneOrLevel (juce::AudioProcessorValueTreeState::ParameterLayout& layout
             continue;
         const juce::ParameterID id { juce::String (vcab::one::stagePrefix (stage)) + p.key, 1 };
         const auto name = stageLabel (stage, p.name);
-        const bool automatable = ! isUiSetting (p.id);
+        const bool automatable = isAutomatable (p.id);
         switch (static_cast<int> (p.type))
         {
             case 0: // real
@@ -197,9 +197,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout VcabOneProcessor::createLayo
         {
             case Stage::denoise: addDenoise (layout); break;
             case Stage::shift:   addShift (layout); break;
-            case Stage::tone:    addToneOrLevel (layout, s, vcab::tone::paramTable(), vcab::tone::isUiSetting, false); break;
+            case Stage::tone:    addToneOrLevel (layout, s, vcab::tone::paramTable(), [] (vcab::tone::P id) { return ! vcab::tone::isUiSetting (id); }, false); break;
             case Stage::level:
-                addToneOrLevel (layout, s, vcab::level::paramTable(), vcab::level::isUiSetting, true);
+                addToneOrLevel (layout, s, vcab::level::paramTable(), vcab::level::isAutomatable, true);
                 break;
         }
     }
@@ -259,7 +259,7 @@ void VcabOneProcessor::parameterChanged (const juce::String& id, float value)
 
 void VcabOneProcessor::timerCallback()
 {
-    // ボイチェンの探索下限を変えると遅延が変わる。ホストへの報告は、音の処理のスレッドからではなく、ここで行う（VcabShift と同じ）
+    // ボイチェンの探索下限・遅延モードか、リミッターの先読みを変えると遅延が変わる。ホストへの報告は、音の処理のスレッドからではなく、ここで行う（VcabShift と同じ）
     const int latency = reportedLatency.load();
     if (latency != getLatencySamples())
         setLatencySamples (latency);
@@ -321,14 +321,10 @@ void VcabOneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     denoise.currentSampleRate.store (sampleRate);
     selector.prepare (sampleRate);
     processing.prepare (sampleRate, maxBlock, currentValues());
-    for (auto* v : { &mono, &before, &afterDenoise, &afterShift, &afterTone, &mixCurve })
+    for (auto* v : { &mono, &before, &afterDenoise, &afterShift, &afterTone, &mixCurve, &bypassDry })
         v->assign (static_cast<size_t> (maxBlock), 0.0f);
-    // 遅延は一番長くて約 61ms（探索下限 40Hz）。余裕を見て 0.25 秒と塊の分
-    const int ring = vcab::one::nextPow2 (static_cast<int> (sampleRate * 0.25) + maxBlock);
-    dryRing.assign (static_cast<size_t> (ring), 0.0f);
-    dryMask = ring - 1;
-    dryPos = 0;
-    mixStep = static_cast<float> (1.0 / (0.010 * sampleRate));
+    dryLine.prepare (sampleRate, maxBlock, processing.latency());
+    mixStep = vcab::one::fadeStep (sampleRate);
     firstBlock = true;
     reportedLatency.store (processing.latency());
     setLatencySamples (processing.latency());
@@ -364,8 +360,7 @@ void VcabOneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         if (numIn > 0)
             usedInputChannel.store (selector.autoChannelInUse());
         // 全体のバイパス用に、入力チャンネルで選んだ音を溜める（単体と同じく、バイパス中もこの音を全部の出力に出す）
-        for (int i = 0; i < n; ++i)
-            dryRing[static_cast<size_t> ((dryPos + i) & dryMask)] = mono[static_cast<size_t> (i)];
+        dryLine.write (mono.data(), n);
 
         recorder.writeInput (in, numIn, n); // 録音（素の音。出力で上書きされる前に）
 
@@ -382,12 +377,19 @@ void VcabOneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         tone.outputFifo.push (afterTone.data(), n);
 
         // 出力: 全部のチャンネルに同じ音。全体のバイパスは、入力チャンネルで選んだ音を遅延の分遅らせたものに 10ms でつなぐ
-        bool anyBypass = bypassMix != 0.0f || bypassTarget != 0.0f;
-        for (int i = 0; i < n; ++i)
+        const bool anyBypass = bypassMix != 0.0f || bypassTarget != 0.0f;
+        if (anyBypass)
         {
-            bypassMix += std::clamp (bypassTarget - bypassMix, -mixStep, mixStep);
-            mixCurve[static_cast<size_t> (i)] = bypassMix;
+            dryLine.moveTo (latency);
+            for (int i = 0; i < n; ++i)
+            {
+                bypassMix += std::clamp (bypassTarget - bypassMix, -mixStep, mixStep);
+                mixCurve[static_cast<size_t> (i)] = bypassMix;
+                bypassDry[static_cast<size_t> (i)] = dryLine.read (i);
+            }
         }
+        else
+            dryLine.jumpTo (latency);
         for (int c = 0; c < numOut; ++c)
         {
             float* dst = buffer.getWritePointer (c, start);
@@ -399,14 +401,13 @@ void VcabOneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             for (int i = 0; i < n; ++i)
             {
                 const float m = mixCurve[static_cast<size_t> (i)];
-                const float d = dryRing[static_cast<size_t> ((dryPos + i - latency) & dryMask)];
+                const float d = bypassDry[static_cast<size_t> (i)];
                 dst[i] = mono[static_cast<size_t> (i)] + (d - mono[static_cast<size_t> (i)]) * m;
             }
         }
         recorder.writeOutput (numOut > 0 ? buffer.getReadPointer (0, start) : mono.data(), n); // 録音（出力。全部のチャンネルに同じ音）
         if (auto* m = monitor.load (std::memory_order_acquire)) // モニター（EXE だけ）
             m->push (numOut > 0 ? buffer.getReadPointer (0, start) : mono.data(), n, currentRate.load (std::memory_order_relaxed));
-        dryPos += n;
     }
 }
 

@@ -1,10 +1,13 @@
-﻿VcabOne 1.1.1
+﻿VcabOne 1.2.0
 =============
 
 声の処理を 1 つにまとめたプラグインです。
 デノイズ → ボイスチェンジャー → EQ・ディエッサー → ゲート・コンプ・リミッター
 の順に、1 つでかけます（VcabDenoise・VcabShift・VcabTone・VcabLevel と同じ処理）。
-遅延は初期値で 36ms です。
+遅延は初期値で 36ms です。ボイチェンの段で「遅延 0ms」を選ぶと 1ms、
+さらにリミッターの先読みをオフにすると 0ms になります
+（ホストに報告する遅延。声の出だしの約 20ms は元の声の高さが残り、
+音は初期値で約 2〜4ms 遅れます。オーディオ機器の遅延は別です）。
 対応: Windows（64bit）
 
 ■ 中身
@@ -37,5 +40,5 @@
   AGPLv3（LICENSE.txt）。使っているライブラリのライセンスは
   THIRD_PARTY_LICENSES.md にあります（GPLv3 の本文は GPL-3.0.txt）。
   この版のソースコード:
-    https://github.com/xelloss120/VcabOne/releases/tag/v1.1.1
+    https://github.com/xelloss120/VcabOne/releases/tag/v1.2.0
   VST is a trademark of Steinberg Media Technologies GmbH.
